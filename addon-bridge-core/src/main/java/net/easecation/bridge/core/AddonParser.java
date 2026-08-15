@@ -34,7 +34,85 @@ public class AddonParser {
     private static ObjectMapper createObjectMapper() {
         ObjectMapper mapper = new ObjectMapper();
         mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        mapper.enable(com.fasterxml.jackson.core.JsonParser.Feature.ALLOW_COMMENTS);
         return mapper;
+    }
+
+    /**
+     * 判断是否为网易版 format_version（1.16.x）。
+     * 网易版方块/物品 JSON 结构与标准 Bedrock 版本差异较大（netease:* 组件、
+     * 字符串型 saturation_modifier 等），直接映射最新 DTO 而非走升级链。
+     */
+    private static boolean isNeteaseFormat(String formatVersion) {
+        return formatVersion != null && formatVersion.startsWith("1.16");
+    }
+
+    /**
+     * 网易字段规范化：树遍历修复 DTO 类型不匹配的网易写法。
+     * <ul>
+     *   <li>{@code "saturation_modifier": "normal"} 字符串 → 数字（Bedrock 食物饱和修正符命名值）</li>
+     *   <li>{@code "minecraft:block_light_emission": {"emission": X}} 对象 → X 数字</li>
+     *   <li>{@code "minecraft:loot": {"table": "..."}} 对象 → 字符串（网易用 table 字段包一层）</li>
+     * </ul>
+     */
+    @SuppressWarnings("unchecked")
+    private static void normalizeNeteaseFields(Map<String, Object> node) {
+        for (Map.Entry<String, Object> entry : node.entrySet()) {
+            Object value = entry.getValue();
+            // 网易食物直接把 saturation_modifier 写成字符串（"normal"/"low"/"good"等），DTO 期望 Double
+            if ("saturation_modifier".equals(entry.getKey()) && value instanceof String s) {
+                entry.setValue(parseSaturationModifier(s));
+                continue;
+            }
+            if (value instanceof Map<?, ?> child) {
+                switch (entry.getKey()) {
+                    case "saturation_modifier" -> {
+                        Object raw = child.get("value");
+                        if (raw instanceof String str) {
+                            entry.setValue(parseSaturationModifier(str));
+                        }
+                    }
+                    case "minecraft:block_light_emission" -> {
+                        Object emission = child.get("emission");
+                        if (emission instanceof Number n) {
+                            entry.setValue(n.intValue());
+                        } else if (emission == null) {
+                            entry.setValue(0);
+                        }
+                    }
+                    case "minecraft:loot" -> {
+                        Object table = child.get("table");
+                        if (table instanceof String str) {
+                            entry.setValue(str);
+                        }
+                    }
+                    default -> normalizeNeteaseFields((Map<String, Object>) child);
+                }
+            } else if (value instanceof List<?> list) {
+                for (Object item : list) {
+                    if (item instanceof Map<?, ?> childMap) {
+                        normalizeNeteaseFields((Map<String, Object>) childMap);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Bedrock 命名饱和修正符 → 数值系数（与 ItemDefinitionBuilder.parseSaturationModifier 一致）。
+     */
+    private static double parseSaturationModifier(String modifier) {
+        if (modifier == null) return 0.6;
+        return switch (modifier.toLowerCase()) {
+            case "poor" -> 0.1;
+            case "low" -> 0.3;
+            case "normal" -> 0.6;
+            case "good" -> 0.8;
+            case "high" -> 0.8;
+            case "max" -> 1.0;
+            case "supernatural" -> 1.2;
+            default -> 0.6;
+        };
     }
 
     public List<AddonPack> scanAndParse(File addonsRoot) throws IOException {
@@ -164,9 +242,15 @@ public class AddonParser {
                         if (wrapper.containsKey("minecraft:block")) {
                             String formatVersion = (String) wrapper.get("format_version");
                             Object blockData = wrapper.get("minecraft:block");
+                            normalizeNeteaseFields(wrapper);
 
-                            // Load and upgrade to latest version
-                            BlockDefinitions blockDef = dtoLoader.loadBlock(blockData, formatVersion);
+                            // Load and upgrade to latest version (网易 1.16 直接映射最新 DTO)
+                            BlockDefinitions blockDef;
+                            if (isNeteaseFormat(formatVersion)) {
+                                blockDef = MAPPER.convertValue(blockData, BlockDefinitions.class);
+                            } else {
+                                blockDef = dtoLoader.loadBlock(blockData, formatVersion);
+                            }
                             blocks.add(BlockDef.fromDTO(blockDef));
                         }
                     } catch (Exception e) {
@@ -232,6 +316,7 @@ public class AddonParser {
                         // Parse as Map to extract format_version
                         Map<String, Object> itemMap = MAPPER.readValue(json, Map.class);
                         String formatVersion = (String) itemMap.get("format_version");
+                        normalizeNeteaseFields(itemMap);
 
                         // **关键分支：根据format_version判断模式**
                         ItemDef itemDef;
@@ -241,6 +326,12 @@ public class AddonParser {
                                 MAPPER.readValue(json, net.easecation.bridge.core.dto.item.v1_10.ItemsDefinition.class);
 
                             itemDef = ItemDef.fromLegacyDTO(legacyDto.minecraft_item());
+                        } else if (isNeteaseFormat(formatVersion)) {
+                            // 网易模式（1.16）：直接映射最新 DTO（netease:* 组件被忽略，food 等已规范化）
+                            net.easecation.bridge.core.dto.item.v1_21_60.ItemsDefinition itemsDef =
+                                MAPPER.convertValue(itemMap, net.easecation.bridge.core.dto.item.v1_21_60.ItemsDefinition.class);
+
+                            itemDef = ItemDef.fromComponentBasedDTO(itemsDef.minecraft_item());
                         } else {
                             // Component-based模式（1.19+）：现有升级流程
                             net.easecation.bridge.core.dto.item.v1_21_60.ItemsDefinition itemsDef =
@@ -296,9 +387,15 @@ public class AddonParser {
                             if (wrapper.containsKey("minecraft:block")) {
                                 String formatVersion = (String) wrapper.get("format_version");
                                 Object blockData = wrapper.get("minecraft:block");
+                                normalizeNeteaseFields(wrapper);
 
-                                // Load and upgrade to latest version
-                                BlockDefinitions blockDef = dtoLoader.loadBlock(blockData, formatVersion);
+                                // Load and upgrade to latest version (网易 1.16 直接映射最新 DTO)
+                                BlockDefinitions blockDef;
+                                if (isNeteaseFormat(formatVersion)) {
+                                    blockDef = MAPPER.convertValue(blockData, BlockDefinitions.class);
+                                } else {
+                                    blockDef = dtoLoader.loadBlock(blockData, formatVersion);
+                                }
                                 blocks.add(BlockDef.fromDTO(blockDef));
                             }
                         } catch (Exception e) {
@@ -318,9 +415,15 @@ public class AddonParser {
                             if (wrapper.containsKey("minecraft:block")) {
                                 String formatVersion = (String) wrapper.get("format_version");
                                 Object blockData = wrapper.get("minecraft:block");
+                                normalizeNeteaseFields(wrapper);
 
-                                // Load and upgrade to latest version
-                                BlockDefinitions blockDef = dtoLoader.loadBlock(blockData, formatVersion);
+                                // Load and upgrade to latest version (网易 1.16 直接映射最新 DTO)
+                                BlockDefinitions blockDef;
+                                if (isNeteaseFormat(formatVersion)) {
+                                    blockDef = MAPPER.convertValue(blockData, BlockDefinitions.class);
+                                } else {
+                                    blockDef = dtoLoader.loadBlock(blockData, formatVersion);
+                                }
                                 blocks.add(BlockDef.fromDTO(blockDef));
                             }
                         } catch (Exception e) {
@@ -385,6 +488,7 @@ public class AddonParser {
                             // Parse as Map to extract format_version
                             Map<String, Object> itemMap = MAPPER.readValue(json, Map.class);
                             String formatVersion = (String) itemMap.get("format_version");
+                            normalizeNeteaseFields(itemMap);
 
                             // **关键分支：根据format_version判断模式**
                             ItemDef itemDef;
@@ -394,6 +498,12 @@ public class AddonParser {
                                     MAPPER.readValue(json, net.easecation.bridge.core.dto.item.v1_10.ItemsDefinition.class);
 
                                 itemDef = ItemDef.fromLegacyDTO(legacyDto.minecraft_item());
+                            } else if (isNeteaseFormat(formatVersion)) {
+                                // 网易模式（1.16）：直接映射最新 DTO
+                                net.easecation.bridge.core.dto.item.v1_21_60.ItemsDefinition itemsDef =
+                                    MAPPER.convertValue(itemMap, net.easecation.bridge.core.dto.item.v1_21_60.ItemsDefinition.class);
+
+                                itemDef = ItemDef.fromComponentBasedDTO(itemsDef.minecraft_item());
                             } else {
                                 // Component-based模式（1.19+）：现有升级流程
                                 net.easecation.bridge.core.dto.item.v1_21_60.ItemsDefinition itemsDef =
@@ -420,6 +530,7 @@ public class AddonParser {
                             // Parse as Map to extract format_version
                             Map<String, Object> itemMap = MAPPER.readValue(json, Map.class);
                             String formatVersion = (String) itemMap.get("format_version");
+                            normalizeNeteaseFields(itemMap);
 
                             // **关键分支：根据format_version判断模式**
                             ItemDef itemDef;
@@ -429,6 +540,12 @@ public class AddonParser {
                                     MAPPER.readValue(json, net.easecation.bridge.core.dto.item.v1_10.ItemsDefinition.class);
 
                                 itemDef = ItemDef.fromLegacyDTO(legacyDto.minecraft_item());
+                            } else if (isNeteaseFormat(formatVersion)) {
+                                // 网易模式（1.16）：直接映射最新 DTO
+                                net.easecation.bridge.core.dto.item.v1_21_60.ItemsDefinition itemsDef =
+                                    MAPPER.convertValue(itemMap, net.easecation.bridge.core.dto.item.v1_21_60.ItemsDefinition.class);
+
+                                itemDef = ItemDef.fromComponentBasedDTO(itemsDef.minecraft_item());
                             } else {
                                 // Component-based模式（1.19+）：现有升级流程
                                 net.easecation.bridge.core.dto.item.v1_21_60.ItemsDefinition itemsDef =

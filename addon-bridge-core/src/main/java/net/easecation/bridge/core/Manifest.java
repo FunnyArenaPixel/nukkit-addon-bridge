@@ -58,8 +58,11 @@ public record Manifest(
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Dependency(
-            @JsonProperty("uuid") String uuid,
-            @JsonProperty("version") List<Integer> version
+            @JsonProperty("uuid") @Nullable String uuid,
+            // 微软版依赖可能是 module_name（脚本模块，如 @minecraft/server），无 uuid
+            @JsonProperty("module_name") @Nullable String moduleName,
+            // 版本可能是数组 [1,0,0] 或字符串 "1.0.0"/"*"，宽松处理
+            @JsonProperty("version") @Nullable Object version
     ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
