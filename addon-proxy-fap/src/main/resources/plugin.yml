@@ -1,0 +1,5 @@
+name: AddonProxy
+main: com.fapixel.addon.proxy.AddonProxyPlugin
+version: "0.1.0"
+author: FunnyArenaPixel
+description: WDPE-side addon repository and data plane (parses addons, serves registration snapshots, pushes packs to clients)

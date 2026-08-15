@@ -1,3 +1,54 @@
+# 关于本 fork
+
+本仓库 fork 自 [EaseCation/nukkit-addon-bridge](https://github.com/EaseCation/nukkit-addon-bridge)，面向 **FunnyArenaPixel** 使用的 WaterdogPE 代理 + Nukkit-MOT 子服架构。
+
+主要由两个协作插件组成：
+
+- **addon-proxy-fap** — WDPE 代理端插件，唯一持有并解析 addon，统一分配方块 ID，注册资源包供客户端下载
+- **addon-runtime-fap** — Nukkit-MOT 游戏服务器插件，通过 HTTP 从代理拉取注册快照，在本地执行方块/物品/实体注册
+
+通过这两个插件配合，可以让 addon 只存一份、跨子服 palette 保持一致，一次支持代理架构下的资源包统一分发与多子服共享。
+
+## 架构
+
+**WDPE 代理层**（addon-proxy-fap）
+- 扫描 / 解析 / 重打包 addon（唯一持有者）
+- 统一分配并持久化方块 runtime ID
+- HTTP 数据面：revision / snapshot / ack
+- 注册进 PackManager，客户端握手自动下载
+
+**MOT 子服层**（addon-runtime-fap，每服一个）
+- onLoad 同步拉取快照（须早于 MOT closeRegistry）
+- 后台轮询 revision，检测 addon 变更
+- 提供 AddonRuntimeApi 供查询
+
+两端通过 `bridge-protocol` 模块定义的 HTTP 接口通信（JDK 内置 `HttpServer`，无第三方依赖）：
+
+- `GET /addon/v1/revision` — 变更检测
+- `GET /addon/v1/snapshot` — 全量注册快照
+- `POST /addon/v1/ack` — 子服注册结果上报
+
+## 环境要求
+
+- Java 21（Gradle 8.14 Kotlin DSL 与 JDK 25 不兼容，需固定 JDK 21）
+- WaterdogPE（网易分支，`waterdog-netease`）
+- Nukkit-MOT
+- ByteBuddy 1.17.5（版本锁定，其他版本在 Java 21 下存在兼容问题）
+
+## 安装
+
+1. 构建项目
+2. 将 `addon-proxy-fap.jar` 放入 WaterdogPE 的 `plugins/` 目录
+3. 将 `addon-runtime-fap.jar` 放入 Nukkit-MOT 的 `plugins/` 目录
+4. 将行为包（`.zip`/`.mcpack` 或解包目录）放入 `plugins/AddonProxy/addons/`，支持 B/R 子目录自动递归发现
+5. 配置 `plugins/AddonRuntime/config.yml`（`proxy.base-url`、`proxy.server-id`、`registration.*`、`sync.auto-reapply`）
+6. **先启动 WDPE，再启动各 MOT 子服**（子服 onLoad 阶段同步拉取快照，代理未就绪会导致注册跳过，需重启子服）
+
+
+以下为原 README.md 文档。
+
+---
+
 # Nukkit Addon Bridge
 
 > **⚠️ WIP (Work In Progress)** - 项目正在积极开发中，核心功能尚未完全实现。

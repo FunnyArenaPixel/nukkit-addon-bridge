@@ -6,5 +6,6 @@ dependencies {
     compileOnly("cn.nukkit:Nukkit:MOT-SNAPSHOT")
 
     // ByteBuddy for runtime class generation (支持无限数量的自定义物品和实体)
-    implementation("net.bytebuddy:byte-buddy:1.14.10")
+    // 1.17.5：修复 Java 21 上 JdkClassWriter 探测失败（"Could not invoke proxy"）的已知 bug
+    implementation("net.bytebuddy:byte-buddy:1.17.5")
 }

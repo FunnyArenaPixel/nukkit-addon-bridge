@@ -1,0 +1,39 @@
+# AddonRuntime Configuration
+#
+# MOT-side half of the two-part addon bridge. This plugin does NOT store or
+# parse addon packs locally: it pulls registration snapshots from the WDPE
+# addon-proxy plugin over HTTP, registers custom items/blocks/entities into
+# this Nukkit-MOT server, and exposes lookup APIs to other plugins.
+
+proxy:
+  # Base URL of the WDPE addon-proxy HTTP data plane
+  base-url: "http://127.0.0.1:24241"
+
+  # Optional shared token; must match addon-proxy's http-token (empty = no auth)
+  token: ""
+
+  # Unique identifier of this subserver (shown in WDPE ack/status)
+  server-id: "mot-1"
+
+sync:
+  # Max time (ms) to wait for the initial snapshot at onLoad.
+  # WDPE addon-proxy must be started BEFORE this subserver, otherwise
+  # registration will be skipped and the server must be restarted.
+  startup-timeout-ms: 20000
+
+  # How often (seconds) to poll WDPE for revision changes
+  poll-interval-seconds: 10
+
+  # Whether to automatically re-apply changed snapshots at runtime.
+  # MOT closes its custom block registry after STARTUP plugins load, so a
+  # runtime change may require a full server restart to apply cleanly;
+  # when false, only a warning is logged.
+  auto-reapply: false
+
+registration:
+  register-blocks: true
+  register-items: true
+  # 注意：网易行为包的实体（render_item/basket 等物品渲染实体）由客户端本地注册，
+  # 服务端注册同名实体会导致 AvailableEntityIdentifiers 与客户端不一致，
+  # 触发网易客户端 side-by-side 校验崩溃（"出错了"）。默认关闭。
+  register-entities: false

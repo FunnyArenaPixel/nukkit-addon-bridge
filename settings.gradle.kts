@@ -17,6 +17,9 @@ dependencyResolutionManagement {
     maven("https://repo.opencollab.dev/maven-releases")
     maven("https://repo.opencollab.dev/maven-snapshots")
     maven("https://repo.lanink.cn/repository/maven-public/")
+    maven("https://repo.mot.dev/repository/maven-snapshots/")
+    maven("https://repo.mot.dev/repository/maven-releases/")
+    maven("https://repo.waterdog.dev/main")
     maven("https://jitpack.io")
   }
 }
@@ -32,4 +35,7 @@ include(
   "adapter-mot",
   "adapter-pnx",
   "plugin-runner",
+  "bridge-protocol",
+  "addon-runtime-fap",
+  "addon-proxy-fap",
 )

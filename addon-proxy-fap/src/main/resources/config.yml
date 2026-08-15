@@ -1,0 +1,35 @@
+# AddonProxy Configuration
+#
+# WDPE-side half of the two-part addon bridge. This plugin is the single owner
+# of addon pack files: it scans, parses, repackages, assigns block IDs, serves
+# registration snapshots to MOT addon-runtime plugins over HTTP, and registers
+# the packs into the proxy PackManager for client download.
+
+addons:
+  # Directory holding addon packs (relative to this plugin's data folder).
+  # Supports .zip / .mcpack / .mcaddon files and unpacked directories.
+  directory: "addons"
+
+  # Auto-rescan on startup (recommended). Also available via /addonproxy reload.
+  auto-scan: true
+
+http:
+  # Bind address for the snapshot data plane (used by MOT addon-runtime).
+  host: "0.0.0.0"
+  port: 24241
+
+  # Optional shared token; MOT addon-runtime must send it in X-Addon-Token.
+  # Empty = no authentication (only use on trusted networks).
+  token: ""
+
+packs:
+  # Whether addon packs are pushed to clients during the handshake.
+  # Resource packs (textures/models) must be pushed for custom content to render.
+  push-addon-packs: true
+
+ids:
+  # File (relative to plugin data folder) persisting the unified block ID
+  # allocation, so IDs stay stable across restarts.
+  block-id-file: "block-ids.json"
+  # First ID to allocate for custom blocks (MOT requires >= 10000).
+  block-id-start: 10000

@@ -2,7 +2,7 @@ package net.easecation.bridge.adapter.mot.item;
 
 import cn.nukkit.item.customitem.CustomItemDefinition;
 import cn.nukkit.item.customitem.ItemCustom;
-import cn.nukkit.item.customitem.data.ItemCreativeCategory;
+import cn.nukkit.network.protocol.types.inventory.creative.CreativeItemCategory;
 import net.easecation.bridge.core.ItemDef;
 import net.easecation.bridge.core.dto.item.v1_21_60.Item;
 
@@ -142,7 +142,7 @@ public class ItemDefinitionBuilder {
         if (components == null) {
             // Minimal item with default properties
             return CustomItemDefinition
-                .simpleBuilder(item, ItemCreativeCategory.ITEMS)
+                .simpleBuilder(item, CreativeItemCategory.ITEMS)
                 .build();
         }
 
@@ -175,7 +175,7 @@ public class ItemDefinitionBuilder {
      * Build a simple item definition.
      */
     private static CustomItemDefinition buildSimple(ItemCustom item, Item.Components components) {
-        ItemCreativeCategory category = ItemCreativeCategory.ITEMS; // Default category
+        CreativeItemCategory category = CreativeItemCategory.ITEMS; // Default category
         CustomItemDefinition.SimpleBuilder builder = CustomItemDefinition.simpleBuilder(item, category);
 
         // Apply common properties

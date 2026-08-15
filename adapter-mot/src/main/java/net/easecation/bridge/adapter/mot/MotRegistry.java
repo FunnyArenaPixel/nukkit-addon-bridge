@@ -79,6 +79,9 @@ public class MotRegistry implements AddonRegistry {
                 log.error("[MOT] ✗ Failed to register item: " + itemId);
                 log.error("[MOT]   Error type: " + e.getClass().getSimpleName());
                 log.error("[MOT]   Error message: " + e.getMessage());
+                if (e.getCause() != null) {
+                    log.error("[MOT]   Cause: " + e.getCause().getClass().getSimpleName() + " - " + e.getCause().getMessage());
+                }
 
                 // Log stack trace
                 log.error("[MOT]   Stack trace:");
@@ -143,10 +146,27 @@ public class MotRegistry implements AddonRegistry {
 
     @Override
     public void registerBlocks(List<BlockDef> blocks) {
+        registerBlocks(blocks, Map.of());
+    }
+
+    /**
+     * Register blocks, preferring externally supplied block IDs.
+     * <p>
+     * 在 WDPE 统一分配 ID 的场景（addon-proxy -> addon-runtime）下，
+     * 各 MOT 子服必须使用相同的 runtime ID，否则玩家 fast transfer 后
+     * 方块 palette 会错乱。传入 {@code forcedBlockIds}（identifier -> id）后，
+     * 本方法通过 {@link BlockIdAllocator#allocate(String, int)} 强制使用外部 ID。
+     *
+     * @param blocks         blocks to register
+     * @param forcedBlockIds identifier -> runtime block id（可空，等价于 Map.of()）
+     */
+    public void registerBlocks(List<BlockDef> blocks, Map<String, Integer> forcedBlockIds) {
         if (blocks.isEmpty()) {
             log.info("[MOT] No blocks to register");
             return;
         }
+
+        Map<String, Integer> forcedIds = forcedBlockIds != null ? forcedBlockIds : Map.of();
 
         log.debug("[MOT] Starting block registration: " + blocks.size() + " blocks");
 
@@ -171,10 +191,14 @@ public class MotRegistry implements AddonRegistry {
                     continue;
                 }
 
-                // 1. Allocate block ID (>= 10000)
+                // 1. Allocate block ID (>= 10000), preferring the externally forced ID
                 log.debug("[MOT]   - Allocating block ID...");
-                int nukkitId = BlockIdAllocator.allocate(blockId);
-                log.debug("[MOT]   - Assigned Nukkit ID: " + nukkitId);
+                Integer forcedId = forcedIds.get(blockId);
+                int nukkitId = (forcedId != null)
+                        ? BlockIdAllocator.allocate(blockId, forcedId)
+                        : BlockIdAllocator.allocate(blockId);
+                log.debug("[MOT]   - Assigned Nukkit ID: " + nukkitId
+                        + (forcedId != null ? " (forced from WDPE)" : ""));
 
                 // 2. Register BlockDef to static registry
                 log.debug("[MOT]   - Registering BlockDef to static registry...");
@@ -251,6 +275,9 @@ public class MotRegistry implements AddonRegistry {
                 log.error("[MOT] ✗ Failed to register block: " + blockId);
                 log.error("[MOT]   Error type: " + e.getClass().getSimpleName());
                 log.error("[MOT]   Error message: " + e.getMessage());
+                if (e.getCause() != null) {
+                    log.error("[MOT]   Cause: " + e.getCause().getClass().getSimpleName() + " - " + e.getCause().getMessage());
+                }
 
                 // Log stack trace
                 log.error("[MOT]   Stack trace:");
@@ -354,6 +381,9 @@ public class MotRegistry implements AddonRegistry {
                 log.error("[MOT] ✗ Failed to register entity: " + identifier);
                 log.error("[MOT]   Error type: " + e.getClass().getSimpleName());
                 log.error("[MOT]   Error message: " + e.getMessage());
+                if (e.getCause() != null) {
+                    log.error("[MOT]   Cause: " + e.getCause().getClass().getSimpleName() + " - " + e.getCause().getMessage());
+                }
 
                 // Log stack trace
                 log.error("[MOT]   Stack trace:");

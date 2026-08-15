@@ -1,0 +1,12 @@
+name: AddonRuntime
+main: com.fapixel.addon.runtime.AddonRuntimePlugin
+version: "0.1.0"
+api: ["1.0.0", "2.0.0"]
+load: STARTUP
+author: FunnyArenaPixel
+description: MOT-side addon registration runtime (consumes snapshots from WDPE addon-proxy)
+
+permissions:
+  addonruntime.admin:
+    description: Allows managing AddonRuntime plugin (status, reload)
+    default: op

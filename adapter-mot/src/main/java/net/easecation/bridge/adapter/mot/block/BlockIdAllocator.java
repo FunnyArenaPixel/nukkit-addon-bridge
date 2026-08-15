@@ -38,6 +38,38 @@ public class BlockIdAllocator {
     }
 
     /**
+     * Allocate a block ID for the given identifier, preferring a forced ID
+     * supplied by an external authority (e.g. WDPE proxy-side unified allocation).
+     * If the identifier has already been allocated an ID, the existing ID is returned.
+     *
+     * @param identifier The block identifier (e.g., "namespace:block_name")
+     * @param forcedId   The externally allocated ID (>= 10000)
+     * @return The effective block ID (>= 10000)
+     * @throws IllegalArgumentException if forcedId < LOWEST_CUSTOM_BLOCK_ID
+     */
+    public static int allocate(String identifier, int forcedId) {
+        if (forcedId < LOWEST_CUSTOM_BLOCK_ID) {
+            throw new IllegalArgumentException("Forced block ID " + forcedId
+                    + " is below the minimum custom block ID " + LOWEST_CUSTOM_BLOCK_ID);
+        }
+        return allocatedIds.computeIfAbsent(identifier, k -> forcedId);
+    }
+
+    /**
+     * Pre-register a block ID for the given identifier (idempotent).
+     * Same as {@link #allocate(String, int)} but returns whether the forced ID was applied
+     * (false when the identifier already had an ID).
+     *
+     * @param identifier The block identifier
+     * @param forcedId   The externally allocated ID (>= 10000)
+     * @return true if the forced ID was applied, false if an ID already existed
+     */
+    public static boolean preAllocate(String identifier, int forcedId) {
+        int existing = allocate(identifier, forcedId);
+        return existing == forcedId;
+    }
+
+    /**
      * Get the ID for a given identifier, if it has been allocated.
      *
      * @param identifier The block identifier
