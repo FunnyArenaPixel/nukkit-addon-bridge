@@ -5,10 +5,10 @@ import net.easecation.bridge.core.BridgeLogger;
 import net.easecation.bridge.core.ItemDef;
 import net.easecation.bridge.core.BlockDef;
 import net.easecation.bridge.core.EntityDef;
-import net.easecation.bridge.protocol.AddonAck;
-import net.easecation.bridge.protocol.AddonPackEntry;
-import net.easecation.bridge.protocol.AddonSnapshot;
-import net.easecation.bridge.protocol.Schema;
+import com.fapixel.addon.protocol.AddonAck;
+import com.fapixel.addon.protocol.AddonPackEntry;
+import com.fapixel.addon.protocol.AddonSnapshot;
+import com.fapixel.addon.protocol.Schema;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;

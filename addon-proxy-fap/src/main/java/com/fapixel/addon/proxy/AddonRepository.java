@@ -5,10 +5,10 @@ import net.easecation.bridge.core.AddonParser;
 import net.easecation.bridge.core.BlockDef;
 import net.easecation.bridge.core.BridgeLogger;
 import net.easecation.bridge.pack.ZipUtil;
-import net.easecation.bridge.protocol.AddonJson;
-import net.easecation.bridge.protocol.AddonPackEntry;
-import net.easecation.bridge.protocol.AddonSnapshot;
-import net.easecation.bridge.protocol.Schema;
+import com.fapixel.addon.protocol.AddonJson;
+import com.fapixel.addon.protocol.AddonPackEntry;
+import com.fapixel.addon.protocol.AddonSnapshot;
+import com.fapixel.addon.protocol.Schema;
 
 import java.io.File;
 import java.io.IOException;

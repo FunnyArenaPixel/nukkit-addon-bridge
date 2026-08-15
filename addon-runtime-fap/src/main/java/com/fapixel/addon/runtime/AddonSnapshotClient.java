@@ -1,10 +1,10 @@
 package com.fapixel.addon.runtime;
 
 import net.easecation.bridge.core.BridgeLogger;
-import net.easecation.bridge.protocol.AddonAck;
-import net.easecation.bridge.protocol.AddonHttp;
-import net.easecation.bridge.protocol.AddonJson;
-import net.easecation.bridge.protocol.AddonSnapshot;
+import com.fapixel.addon.protocol.AddonAck;
+import com.fapixel.addon.protocol.AddonHttp;
+import com.fapixel.addon.protocol.AddonJson;
+import com.fapixel.addon.protocol.AddonSnapshot;
 
 import java.io.IOException;
 import java.io.InputStream;

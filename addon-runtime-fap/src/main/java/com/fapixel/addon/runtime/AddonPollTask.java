@@ -1,8 +1,8 @@
 package com.fapixel.addon.runtime;
 
 import net.easecation.bridge.core.BridgeLogger;
-import net.easecation.bridge.protocol.AddonHttp;
-import net.easecation.bridge.protocol.AddonSnapshot;
+import com.fapixel.addon.protocol.AddonHttp;
+import com.fapixel.addon.protocol.AddonSnapshot;
 
 /**
  * 后台轮询任务：定期向 WDPE 查询 revision，变化时重拉快照。
@@ -71,9 +71,9 @@ public class AddonPollTask implements Runnable {
             log.warning("[AddonRuntime] WDPE addon-proxy 不可达，等待下次轮询...");
             return;
         }
-        if (revisionInfo.schemaVersion() != net.easecation.bridge.protocol.Schema.SCHEMA_VERSION) {
+        if (revisionInfo.schemaVersion() != com.fapixel.addon.protocol.Schema.SCHEMA_VERSION) {
             log.warning("[AddonRuntime] WDPE schema 版本不匹配: proxy=" + revisionInfo.schemaVersion()
-                    + ", runtime=" + net.easecation.bridge.protocol.Schema.SCHEMA_VERSION);
+                    + ", runtime=" + com.fapixel.addon.protocol.Schema.SCHEMA_VERSION);
             return;
         }
         String remote = revisionInfo.revision();

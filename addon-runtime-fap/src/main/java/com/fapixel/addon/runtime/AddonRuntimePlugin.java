@@ -2,7 +2,7 @@ package com.fapixel.addon.runtime;
 
 import cn.nukkit.plugin.PluginBase;
 import net.easecation.bridge.core.BridgeLoggerHolder;
-import net.easecation.bridge.protocol.AddonSnapshot;
+import com.fapixel.addon.protocol.AddonSnapshot;
 
 /**
  * MOT 侧 addon 注册运行时。
@@ -105,7 +105,7 @@ public final class AddonRuntimePlugin extends PluginBase {
         while (System.currentTimeMillis() < deadline) {
             attempt++;
             var revisionInfo = client.fetchRevision();
-            if (revisionInfo != null && revisionInfo.schemaVersion() == net.easecation.bridge.protocol.Schema.SCHEMA_VERSION) {
+            if (revisionInfo != null && revisionInfo.schemaVersion() == com.fapixel.addon.protocol.Schema.SCHEMA_VERSION) {
                 AddonSnapshot snapshot = client.fetchSnapshot();
                 if (snapshot != null) {
                     getLogger().info("[AddonRuntime] 拉取成功（第 " + attempt + " 次尝试），"
