@@ -54,6 +54,19 @@ public class HttpDataServer {
 
         server.start();
         log.info("[AddonProxy] HTTP data plane listening on " + host + ":" + port);
+        if (token.isEmpty() && !isLoopbackHost(host)) {
+            log.warning("[AddonProxy] HTTP data plane is bound to non-loopback address ("
+                    + host + ":" + port + ") with empty http.token. "
+                    + "Configure http.token or restrict port access via firewall.");
+        }
+    }
+
+    static boolean isLoopbackHost(String host) {
+        if (host == null || host.isEmpty()) {
+            return false;
+        }
+        String h = host.trim();
+        return "127.0.0.1".equals(h) || "localhost".equalsIgnoreCase(h) || "::1".equals(h);
     }
 
     public void stop() {
