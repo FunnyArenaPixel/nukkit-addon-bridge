@@ -154,7 +154,7 @@ public final class AddonJson {
     public static String computeRevision(AddonSnapshot snapshot) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest(AddonJson.toJson(snapshot).getBytes(StandardCharsets.UTF_8));
+                    .digest(AddonJson.toJson(new AddonSnapshot(snapshot.schemaVersion(), "", 0L, snapshot.packs())).getBytes(StandardCharsets.UTF_8));
             StringBuilder sb = new StringBuilder(16);
             for (int i = 0; i < 8; i++) {
                 sb.append(String.format("%02x", digest[i] & 0xFF));

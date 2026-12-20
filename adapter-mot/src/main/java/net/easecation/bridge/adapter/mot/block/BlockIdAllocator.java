@@ -52,7 +52,10 @@ public class BlockIdAllocator {
             throw new IllegalArgumentException("Forced block ID " + forcedId
                     + " is below the minimum custom block ID " + LOWEST_CUSTOM_BLOCK_ID);
         }
-        return allocatedIds.computeIfAbsent(identifier, k -> forcedId);
+        return allocatedIds.computeIfAbsent(identifier, k -> {
+            nextId.accumulateAndGet(forcedId + 1, Math::max);
+            return forcedId;
+        });
     }
 
     /**
