@@ -108,19 +108,8 @@ public class AddonRepository {
             }
         }
 
-        this.snapshot = new AddonSnapshot(
-                Schema.SCHEMA_VERSION,
-                "", // revision 稍后计算
-                System.currentTimeMillis(),
-                entries
-        );
-        // revision 基于内容哈希，无状态且可复现
-        this.snapshot = new AddonSnapshot(
-                snapshot.schemaVersion(),
-                AddonJson.computeRevision(snapshot),
-                snapshot.generatedAt(),
-                snapshot.packs()
-        );
+       AddonSnapshot draft = new AddonSnapshot(Schema.SCHEMA_VERSION, "", System.currentTimeMillis(), entries);
+       this.snapshot = new AddonSnapshot(draft.schemaVersion(), AddonJson.computeRevision(draft), draft.generatedAt(), draft.packs()); 
 
         log.info("[AddonProxy] Snapshot ready: packs=" + entries.size()
                 + ", blocks=" + allBlockIds.size() + ", revision=" + snapshot.revision());
@@ -141,18 +130,16 @@ public class AddonRepository {
         }
         // 目录包：重打包，修正 manifest（补 header.name/description，避免客户端/Nukkit 解析失败）
         String version = pack.manifest().getVersion();
-        String fileName = sanitize(pack.packName()) + "-" + version + ".zip";
+        String fileName = sanitize(pack.packName()) + "-" + sanitize(pack.manifest().getUuid()) + "-" + sanitize(version) + ".zip";
         Path outZip = packedDir.resolve(fileName);
-        if (Files.exists(outZip)) {
-            log.debug("[AddonProxy] Reusing packaged file: " + fileName);
-            return outZip;
-        }
+        Path tmpZip = packedDir.resolve(fileName + ".tmp");
         log.info("[AddonProxy] Packaging directory pack: " + pack.packName());
         if (pack.manifest().isBehaviorPack()) {
-            ZipUtil.zipFromDirectory(pack.originalPath(), outZip, Set.of("netease_items_beh", "items"));
+            ZipUtil.zipFromDirectory(pack.originalPath(), tmpZip, Set.of("netease_items_beh", "items"));
         } else {
-            ZipUtil.zipFromDirectory(pack.originalPath(), outZip);
+            ZipUtil.zipFromDirectory(pack.originalPath(), tmpZip);
         }
+        Files.move(tmpZip, outZip, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         return outZip;
     }
 
