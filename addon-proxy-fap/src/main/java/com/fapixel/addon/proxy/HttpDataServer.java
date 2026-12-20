@@ -20,6 +20,11 @@ import java.util.concurrent.Executors;
  */
 public class HttpDataServer {
 
+    private static final int MAX_ACK_BYTES = 64 * 1024;
+    private static final com.fasterxml.jackson.databind.ObjectMapper ACK_MAPPER =
+            new com.fasterxml.jackson.databind.ObjectMapper()
+                    .enable(com.fasterxml.jackson.core.JsonParser.Feature.ALLOW_COMMENTS);
+
     private final BridgeLogger log;
     private final AddonRepository repository;
     private final String host;
@@ -110,14 +115,15 @@ public class HttpDataServer {
             sendJson(exchange, 405, "{\"error\":\"method not allowed\"}");
             return;
         }
-        byte[] body = exchange.getRequestBody().readAllBytes();
+        byte[] body = exchange.getRequestBody().readNBytes(MAX_ACK_BYTES + 1);
+        if (body.length > MAX_ACK_BYTES) {
+            sendJson(exchange, 413, "{\"error\":\"payload too large\"}");
+            return;
+        }
         String json = new String(body, StandardCharsets.UTF_8);
         // 记录各子服注册结果（当前仅日志，未来可扩展状态面板）
         try {
-            com.fasterxml.jackson.databind.JsonNode node =
-                    new com.fasterxml.jackson.databind.ObjectMapper()
-                            .enable(com.fasterxml.jackson.core.JsonParser.Feature.ALLOW_COMMENTS)
-                            .readTree(json);
+            com.fasterxml.jackson.databind.JsonNode node = ACK_MAPPER.readTree(json);
             log.info("[AddonProxy] Ack from server=" + node.path("serverId").asText("?")
                     + ", revision=" + node.path("revision").asText("")
                     + ", success=" + node.path("success").asBoolean(false)
@@ -140,18 +146,15 @@ public class HttpDataServer {
             sendJson(exchange, 503, "{\"error\":\"snapshot not ready\"}");
             return;
         }
-        StringBuilder sb = new StringBuilder("[");
+        java.util.List<java.util.Map<String, Object>> packs = new java.util.ArrayList<>();
         for (var entry : snapshot.packs()) {
-            if (sb.length() > 1) {
-                sb.append(',');
-            }
-            sb.append("{\"packUuid\":\"").append(entry.packUuid())
-                    .append("\",\"packName\":\"").append(entry.packName())
-                    .append("\",\"packType\":\"").append(entry.packType())
-                    .append("\"}");
+            java.util.Map<String, Object> item = new java.util.LinkedHashMap<>();
+            item.put("packUuid", entry.packUuid());
+            item.put("packName", entry.packName());
+            item.put("packType", entry.packType());
+            packs.add(item);
         }
-        sb.append(']');
-        sendJson(exchange, 200, sb.toString());
+        sendJson(exchange, 200, AddonJson.toJson(packs));
     }
 
     private void sendJson(HttpExchange exchange, int status, String body) throws IOException {
