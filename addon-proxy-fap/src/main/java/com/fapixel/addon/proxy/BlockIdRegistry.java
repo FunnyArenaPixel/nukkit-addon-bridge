@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -105,8 +107,14 @@ public class BlockIdRegistry {
             }
             ObjectMapper mapper = new ObjectMapper();
             mapper.enable(com.fasterxml.jackson.core.JsonParser.Feature.ALLOW_COMMENTS);
-            Files.writeString(file, mapper.writerWithDefaultPrettyPrinter()
+            Path tmp = file.resolveSibling(file.getFileName().toString() + ".tmp");
+            Files.writeString(tmp, mapper.writerWithDefaultPrettyPrinter()
                     .writeValueAsString(new HashMap<>(allocations)), StandardCharsets.UTF_8);
+                try {
+                    Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                } catch (AtomicMoveNotSupportedException e) {
+                    Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+                }
         } catch (IOException e) {
             log.warning("[AddonProxy] Failed to persist block IDs: " + e.getMessage());
         }
